@@ -8,6 +8,28 @@ import { verifyDrivingLicenseDocument } from "../helpers/licenseVerificationHelp
 import { OAuth2Client } from "google-auth-library";
 
 
+// ✅ Utility to generate 6-digit OTP
+const generateOTP = () => Math.floor(100000 + Math.random() * 900000).toString();
+
+// ✅ Nodemailer setup to send OTP email
+const sendOtpEmail = async (email, otp) => {
+  const transporter = nodemailer.createTransport({
+    service: "gmail",
+    auth: {
+      user: process.env.MAIL_USER,
+      pass: process.env.MAIL_PASS,
+    },
+  });
+
+  await transporter.sendMail({
+    from: `"RideEase App" <${process.env.MAIL_USER}>`,
+    to: email,
+    subject: "Your OTP Code",
+    html: `<p>Your OTP is <strong>${otp}</strong>. It will expire in 5 minutes.</p>`,
+  });
+};
+
+
 export const registerController = async (req, res) => {
   try {
     const fields = req.fields || req.body || {};
@@ -108,6 +130,243 @@ export const loginController = async (req, res) => {
 };
 
 // ✅ GOOGLE LOGIN / SIGNUP Controller
+
+export const googleLoginController = async (req, res) => {
+  try {
+    const { credential, accessToken } = req.body;
+
+    if (!credential && !accessToken) {
+      return res.status(400).send({
+        success: false,
+        message: "Google credential or access token is required",
+      });
+    }
+
+    let googleUser = null;
+
+    if (credential) {
+      if (!process.env.GOOGLE_CLIENT_ID) {
+        return res.status(500).send({
+          success: false,
+          message: "Google OAuth is not configured on the server (GOOGLE_CLIENT_ID missing)",
+        });
+      }
+      const client = new OAuth2Client(process.env.GOOGLE_CLIENT_ID);
+      const ticket = await client.verifyIdToken({
+        idToken: credential,
+        audience: process.env.GOOGLE_CLIENT_ID,
+      });
+      const payload = ticket.getPayload();
+      if (!payload || !payload.email) {
+        return res.status(401).send({ success: false, message: "Invalid Google ID token" });
+      }
+      googleUser = {
+        googleId: payload.sub,
+        email: payload.email.trim().toLowerCase(),
+        name: payload.name || payload.email.split("@")[0],
+        avatar: payload.picture || "",
+      };
+    } else if (accessToken) {
+      const response = await fetch("https://www.googleapis.com/oauth2/v3/userinfo", {
+        headers: { Authorization: `Bearer ${accessToken}` },
+      });
+      if (!response.ok) {
+        return res.status(401).send({
+          success: false,
+          message: "Invalid or expired Google access token",
+        });
+      }
+      const payload = await response.json();
+      if (!payload || !payload.email) {
+        return res.status(401).send({ success: false, message: "Unable to retrieve Google profile email" });
+      }
+      googleUser = {
+        googleId: payload.sub,
+        email: payload.email.trim().toLowerCase(),
+        name: payload.name || payload.email.split("@")[0],
+        avatar: payload.picture || "",
+      };
+    }
+
+    let user = await userModel.findOne({ email: googleUser.email });
+
+    if (user) {
+      let updated = false;
+      if (!user.googleId) {
+        user.googleId = googleUser.googleId;
+        updated = true;
+      }
+      if (!user.avatar && googleUser.avatar) {
+        user.avatar = googleUser.avatar;
+        updated = true;
+      }
+      if (updated) {
+        await user.save();
+      }
+    } else {
+      user = await new userModel({
+        name: googleUser.name,
+        email: googleUser.email,
+        googleId: googleUser.googleId,
+        authProvider: "google",
+        avatar: googleUser.avatar,
+        phone: "",
+        gender: "",
+      }).save();
+    }
+
+    const token = JWT.sign(
+      { _id: user._id, name: user.name, role: user.role, serverInstanceId: SERVER_INSTANCE_ID },
+      process.env.JWT_SECRET,
+      { expiresIn: "7d" }
+    );
+
+    const hasLicense = Boolean((user.licenseFile && user.licenseFile.data) || user.licenseNumber);
+
+    res.status(200).send({
+      success: true,
+      message: "Google login successful",
+      user: {
+        name: user.name,
+        email: user.email,
+        _id: user._id,
+        role: user.role,
+        gender: user.gender,
+        phone: user.phone,
+        avatar: user.avatar,
+        licenseNumber: user.licenseNumber,
+        hasLicense,
+        authProvider: user.authProvider,
+      },
+      token,
+      serverInstanceId: SERVER_INSTANCE_ID,
+    });
+  } catch (error) {
+    res.status(401).send({
+      success: false,
+      message: "Google authentication failed",
+      error: error.message,
+    });
+  }
+};
+
+// ✅ SEND OTP Controller
+export const sendOtpController = async (req, res) => {
+  try {
+    let { email } = req.body;
+    if (!email) return res.status(400).send({ success: false, message: "Email is required" });
+
+    email = email.trim().toLowerCase();
+    const user = await userModel.findOne({ email });
+    if (!user) return res.status(404).send({ success: false, message: "User not found" });
+
+    const otp = generateOTP();
+    const expiry = new Date(Date.now() + 5 * 60 * 1000); // 5 mins
+
+    user.otp = { code: otp, expiry };
+    await user.save();
+    console.log('✅ OTP saved for user:', email);
+    await sendOtpEmail(email, otp);
+
+    res.status(200).send({ success: true, message: "OTP sent successfully" });
+  } catch (error) {
+    res.status(500).send({ success: false, message: "Failed to send OTP", error: error.message });
+  }
+};
+
+// ✅ VERIFY OTP Controller
+export const verifyOtpController = async (req, res) => {
+  try {
+    let { email, otp } = req.body;
+    if (!email || !otp) {
+      return res.status(400).send({ success: false, message: "Email and OTP are required" });
+    }
+
+    email = email.trim().toLowerCase();
+    const user = await userModel.findOne({ email });
+    if (!user || !user.otp || !user.otp.code) {
+      return res.status(404).send({ success: false, message: "OTP not found or expired" });
+    }
+
+    const isOtpValid = user.otp.code === otp;
+    const isOtpExpired = new Date() > new Date(user.otp.expiry);
+
+    if (!isOtpValid) {
+      return res.status(401).send({ success: false, message: "Invalid OTP" });
+    }
+
+    if (isOtpExpired) {
+      return res.status(410).send({ success: false, message: "OTP expired" });
+    }
+
+    user.otp = { code: "VERIFIED", expiry: new Date(Date.now() + 10 * 60 * 1000) };
+    await user.save();
+
+    res.status(200).send({ success: true, message: "OTP verified successfully" });
+  } catch (error) {
+    res.status(500).send({ success: false, message: "OTP verification failed", error: error.message });
+  }
+};
+
+export const forgotPasswordController = async (req, res) => {
+  try {
+    let { email, answer, newPassword } = req.body;
+    if (!email || !answer || !newPassword) {
+      return res.status(400).send({ success: false, message: "All fields are required" });
+    }
+
+    email = email.trim().toLowerCase();
+    const user = await userModel.findOne({ email });
+    if (!user || user.answer !== answer) {
+      return res.status(401).send({ success: false, message: "Invalid credentials or answer" });
+    }
+
+    const hashed = await hashPassword(newPassword);
+    await userModel.findOneAndUpdate({ email }, { password: hashed });
+
+    const token = JWT.sign({ _id: user._id, serverInstanceId: SERVER_INSTANCE_ID }, process.env.JWT_SECRET, { expiresIn: "7d" });
+
+    res.status(200).send({
+      success: true,
+      message: "Password updated successfully",
+      user: { name: user.name, email: user.email, _id: user._id, role: user.role },
+      token,
+      serverInstanceId: SERVER_INSTANCE_ID,
+    });
+  } catch (error) {
+    res.status(500).send({ success: false, message: "Something went wrong", error: error.message });
+  }
+};
+
+export const resetPasswordController = async (req, res) => {
+  try {
+    let { newPassword, email } = req.body;
+    if (!newPassword || !email) {
+      return res.status(400).send({ success: false, message: "Email and new password are required" });
+    }
+
+    email = email.trim().toLowerCase();
+    const user = await userModel.findOne({ email });
+    if (!user) {
+      return res.status(404).send({ success: false, message: "User not found" });
+    }
+
+    if (!user.otp || user.otp.code !== "VERIFIED" || (user.otp.expiry && new Date() > new Date(user.otp.expiry))) {
+      return res.status(400).send({ success: false, message: "Please verify OTP before resetting password" });
+    }
+
+    const hashedPassword = await hashPassword(newPassword);
+    user.password = hashedPassword;
+    user.otp = undefined;
+    await user.save();
+
+    res.status(200).send({ success: true, message: "Password reset successful" });
+  } catch (error) {
+    res.status(500).send({ success: false, message: "Password reset failed", error: error.message });
+  }
+};
+
+// ✅ GET ALL USERS (Newest first + order count)
 
 export const userProfileController = async (req, res) => {
   try {
