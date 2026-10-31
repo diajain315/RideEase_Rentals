@@ -527,3 +527,111 @@ export const patchProfileContactController = async (req, res) => {
   }
 };
 
+
+export const updateLicenseDetails = async (req, res) => {
+  try {
+    const { userId, licenseNumber } = req.fields || {};
+    const { licenseFile } = req.files || {};
+
+    const targetUserId = userId || req.user._id;
+
+    if (!licenseFile) {
+      return res.status(400).json({ success: false, message: "License file is required" });
+    }
+
+    if (req.user._id.toString() !== targetUserId.toString() && req.user.role !== 1) {
+      return res.status(403).json({ success: false, message: "Unauthorized to update license" });
+    }
+
+    const fileType = licenseFile.type || licenseFile.mimetype || "";
+    const allowedFileTypes = ["image/jpeg", "image/jpg", "image/png", "image/webp", "application/pdf"];
+    if (!allowedFileTypes.includes(fileType)) {
+      return res.status(400).json({ success: false, message: "Invalid file type. Please upload a valid Driving License PDF or Image (JPG, PNG)" });
+    }
+
+    const filePath = licenseFile.path || licenseFile.filepath;
+
+    // 🛑 STRICT VERIFICATION: Verify that uploaded document is actually a Driving License
+    const verification = await verifyDrivingLicenseDocument(filePath, fileType, licenseNumber || "", licenseFile.name || "");
+    if (!verification.isValid) {
+      return res.status(422).json({
+        success: false,
+        isDrivingLicense: false,
+        message: verification.reason || "Uploaded file does not appear to be an official Driving License. Please upload a clear photo or PDF.",
+      });
+    }
+
+    let licenseData = {};
+    if (filePath) {
+      licenseData = {
+        licenseFile: {
+          data: fs.readFileSync(filePath),
+          contentType: fileType,
+        },
+      };
+    }
+
+    const effectiveLicenseNumber = licenseNumber || "VERIFIED-DL";
+
+    const user = await userModel.findByIdAndUpdate(
+      targetUserId,
+      {
+        licenseNumber: effectiveLicenseNumber,
+        ...licenseData,
+      },
+      { new: true }
+    );
+
+    if (!user) {
+      return res.status(404).json({ success: false, message: "User not found" });
+    }
+
+    res.status(200).json({
+      success: true,
+      message: "Driving license verified and uploaded successfully",
+      verification,
+      user: {
+        name: user.name,
+        email: user.email,
+        _id: user._id,
+        role: user.role,
+        gender: user.gender,
+        phone: user.phone,
+        avatar: user.avatar,
+        licenseNumber: user.licenseNumber,
+        hasLicense: true,
+        authProvider: user.authProvider,
+      },
+    });
+  } catch (error) {
+    res.status(500).json({ success: false, message: "Internal Server Error", error: error.message });
+  }
+};
+
+// 🔍 Real-time Driving License document verification for instant frontend feedback
+export const verifyLicenseDocumentController = async (req, res) => {
+  try {
+    const { licenseNumber } = req.fields || {};
+    const { licenseFile } = req.files || {};
+
+    if (!licenseFile) {
+      return res.status(400).json({ success: false, message: "License file is required" });
+    }
+
+    const fileType = licenseFile.type || licenseFile.mimetype || "";
+    const filePath = licenseFile.path || licenseFile.filepath;
+
+    const verification = await verifyDrivingLicenseDocument(filePath, fileType, licenseNumber);
+
+    res.status(200).json({
+      success: verification.isValid,
+      ...verification,
+    });
+  } catch (error) {
+    res.status(500).json({
+      success: false,
+      message: "Failed to verify document",
+      error: error.message,
+    });
+  }
+};
