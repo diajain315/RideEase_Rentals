@@ -1,3 +1,646 @@
+// // import { comparePassword, hashPassword } from "../helpers/authHelper.js";
+// // import userModel from "../models/userModel.js";
+// // import JWT from "jsonwebtoken";
+import { SERVER_INSTANCE_ID } from "../config/serverInstance.js";
+
+// // // POST REGISTER
+// // export const registerController = async (req, res) => {
+// //   try {
+// //     const { name, email, password, role, answer } = req.body;
+// //     let isAdmin;
+// //     // Validations
+// //     if (!name) {
+// //       return res.send({ error: "Name is required" });
+// //     }
+// //     if (!email) {
+// //       return res.send({ error: "Email is required" });
+// //     }
+// //     if (!password) {
+// //       return res.send({ error: "Password is required" });
+// //     }
+// //     if (!answer) {
+// //       return res.send({ error: "Security Question field is required" });
+// //     }
+// //     if(email==='bikerent29@gmail.com'){
+// //       isAdmin=true;
+// //     }
+// //     // check user
+// //     const existingUser = await userModel.findOne({ email });
+// //     // existing user
+// //     if (existingUser && !isAdmin) {
+// //       return res.status(409).send({
+// //         success: false,
+// //         message: "Email already exists !!!",
+// //       });
+// //     }
+// //     // register user
+// //     const hashedPassword = await hashPassword(password);
+// //     // save
+// //     const user = await new userModel({
+// //       name,
+// //       email,
+// //       password: hashedPassword,
+// //       answer,
+// //       role : isAdmin ? 1:0
+// //     }).save();
+// //     console.log('40:',user);
+// //     res.status(201).send({
+// //       success: true,
+// //       message: "User registration successfull",
+// //       user: {
+// //         user: user.name,
+// //         email: user.email,
+// //         _id: user._id,
+// //       },
+// //     });
+// //   } catch (error) {
+// //     res.status(500).send({
+// //       success: false,
+// //       message: "Registration error",
+// //       error,
+// //     });
+// //   }
+// // };
+
+// // // POST LOGIN
+// // export const loginController = async (req, res) => {
+// //   try {
+// //     const { email, password } = req.body;
+// //     // Validation
+// //     if (!email || !password) {
+// //       return res.status(400).send({
+// //         success: false,
+// //         message: "Invalid or missing credentials",
+// //       });
+// //     }
+// //     // check user
+// //     const user = await userModel.findOne({ email });
+// //     if (!user) {
+// //       return res.status(401).send({
+// //         success: false,
+// //         message: "Invalid credentials",
+// //       });
+// //     }
+// //     const match = await comparePassword(password, user.password);
+// //     if (!match) {
+// //       return res.status(401).send({
+// //         success: false,
+// //         message: "Invalid credentials",
+// //       });
+// //     }
+// //     // token
+// //     const token = JWT.sign(
+// //       { _id: user._id, name: user.name, role: user.role },
+// //       process.env.JWT_SECRET,
+// //       {
+// //         expiresIn: "7d",
+// //       }
+// //     );
+// //     res.status(200).send({
+// //       success: true,
+// //       message: "Login successfull",
+// //       user: {
+// //         name: user.name,
+// //         email: user.email,
+// //         _id: user._id,
+// //         role: user.role,
+// //       },
+// //       token,
+// //     });
+// //   } catch (error) {
+// //     res.status(500).send({
+// //       success: false,
+// //       message: "Login failed",
+// //       error,
+// //     });
+// //   }
+// // };
+
+// // // Fetch all the users
+// // export const AllUsersController = async (req, res) => {
+// //   try {
+// //     const allUsers = await userModel.find({}, { password: 0 });
+// //     if (!allUsers) {
+// //       return res.status(204).send({
+// //         success: true,
+// //         message: "No data was found",
+// //       });
+// //     }
+// //     res.status(200).send({
+// //       success: true,
+// //       users: allUsers,
+// //     });
+// //   } catch (error) {
+// //     res.status(500).send({
+// //       success: false,
+// //       message: "Something went wrong",
+// //       error,
+// //     });
+// //   }
+// // };
+
+// // // Forgot Password Controller
+// // export const forgotPasswordController = async (req, res) => {
+// //   try {
+// //     const { email, answer, newPassword } = req.body;
+// //     if (!email) {
+// //       return res.status(400).send({ message: "Email is required" });
+// //     }
+// //     if (!answer) {
+// //       return res
+// //         .status(400)
+// //         .send({ message: "Security question field is required" });
+// //     }
+// //     if (!newPassword) {
+// //       return res.status(400).send({ message: "New Password is required" });
+// //     }
+
+// //     const user = await userModel.findOne({ email });
+// //     // validation
+// //     if (!user) {
+// //       return res.status(400).send({
+// //         success: false,
+// //         message: "Invalid Credentials",
+// //       });
+// //     }
+// //     if (user.answer == answer) {
+// //       const hashed = await hashPassword(newPassword);
+// //       await userModel.findOneAndUpdate({ email }, { password: hashed });
+// //       // token
+// //       const token = JWT.sign({ _id: user._id }, process.env.JWT_SECRET, {
+// //         expiresIn: "7d",
+// //       });
+// //       res.status(200).send({
+// //         success: true,
+// //         message: "Password updated successfully",
+// //         user: {
+// //           name: user.name,
+// //           email: user.email,
+// //           _id: user._id,
+// //           role: user.role,
+// //         },
+// //         token,
+// //       });
+// //     } else {
+// //       return res.status(401).send({
+// //         success: false,
+// //         message: "Security answer did not match !!",
+// //       });
+// //     }
+
+// //     // check
+// //   } catch (error) {
+// //     res
+// //       .status(500)
+// //       .send({ success: false, message: "Something went wrong", error });
+// //   }
+// // };
+
+// // // update profile or get the status of LoggedInUser
+
+// // export const userProfileController = async (req, res) => {
+// //   try {
+// //     const user = await userModel.findById(req.user._id);
+// //     if (!user) {
+// //       res.status(400).send({
+// //         success: false,
+// //         message: "User not found ",
+// //       });
+// //       res.status(200).send({
+// //         success: false,
+// //         user,
+// //         message: "Userinfo fetched successfully",
+// //       });
+// //     }
+// //   } catch (error) {
+// //     res.status(500).send({
+// //       success: false,
+// //       error,
+// //       message: "Something went wrong",
+// //     });
+// //   }
+// // };
+
+
+// import { comparePassword, hashPassword } from "../helpers/authHelper.js";
+// import userModel from "../models/userModel.js";
+// import JWT from "jsonwebtoken";
+// import nodemailer from "nodemailer"; // ✅ Added for sending OTP
+
+// // ✅ Utility function to generate 6-digit OTP
+// const generateOTP = () => Math.floor(100000 + Math.random() * 900000).toString();
+
+// // ✅ Send OTP Email via nodemailer
+// const sendOtpEmail = async (email, otp) => {
+//   const transporter = nodemailer.createTransport({
+//     service: "gmail",
+//     auth: {
+//       user: process.env.MAIL_USER, // your Gmail
+//       pass: process.env.MAIL_PASS, // app password from Gmail
+//     },
+//   });
+
+//   await transporter.sendMail({
+//     from: `"BikeRental App" <${process.env.MAIL_USER}>`,
+//     to: email,
+//     subject: "Your OTP Code",
+//     html: `<p>Your OTP is <strong>${otp}</strong>. It expires in 5 minutes.</p>`,
+//   });
+// };
+
+// // ✅ New controller: Send OTP
+// export const sendOtpController = async (req, res) => {
+//   try {
+//     const { email } = req.body;
+//     if (!email) return res.status(400).send({ success: false, message: "Email is required" });
+
+//     const user = await userModel.findOne({ email });
+//     if (!user) return res.status(404).send({ success: false, message: "User not found" });
+
+//     const otp = generateOTP();
+//     const expiry = new Date(Date.now() + 5 * 60 * 1000); // 5 minutes from now
+
+//     user.otp = { code: otp, expiry };
+//     await user.save();
+
+//     await sendOtpEmail(email, otp);
+
+//     res.status(200).send({ success: true, message: "OTP sent to your email" });
+//   } catch (error) {
+//     res.status(500).send({ success: false, message: "Failed to send OTP", error });
+//   }
+// };
+
+// // POST REGISTER – Existing
+// export const registerController = async (req, res) => {
+//   try {
+//     const { name, email, password, role, answer } = req.body;
+//     let isAdmin;
+
+//     if (!name) return res.send({ error: "Name is required" });
+//     if (!email) return res.send({ error: "Email is required" });
+//     if (!password) return res.send({ error: "Password is required" });
+//     if (!answer) return res.send({ error: "Security Question field is required" });
+
+//     if (email === "bikerent29@gmail.com") isAdmin = true;
+
+//     const existingUser = await userModel.findOne({ email });
+//     if (existingUser && !isAdmin) {
+//       return res.status(409).send({ success: false, message: "Email already exists !!!" });
+//     }
+
+//     const hashedPassword = await hashPassword(password);
+
+//     const user = await new userModel({
+//       name,
+//       email,
+//       password: hashedPassword,
+//       answer,
+//       role: isAdmin ? 1 : 0,
+//     }).save();
+
+//     res.status(201).send({
+//       success: true,
+//       message: "User registration successful",
+//       user: { user: user.name, email: user.email, _id: user._id },
+//     });
+//   } catch (error) {
+//     res.status(500).send({ success: false, message: "Registration error", error });
+//   }
+// };
+
+// // POST LOGIN – Existing
+// export const loginController = async (req, res) => {
+//   try {
+//     const { email, password } = req.body;
+//     if (!email || !password) {
+//       return res.status(400).send({ success: false, message: "Invalid or missing credentials" });
+//     }
+
+//     const user = await userModel.findOne({ email });
+//     if (!user) {
+//       return res.status(401).send({ success: false, message: "Invalid credentials" });
+//     }
+
+//     const match = await comparePassword(password, user.password);
+//     if (!match) {
+//       return res.status(401).send({ success: false, message: "Invalid credentials" });
+//     }
+
+//     const token = JWT.sign(
+//       { _id: user._id, name: user.name, role: user.role },
+//       process.env.JWT_SECRET,
+//       { expiresIn: "7d" }
+//     );
+
+//     res.status(200).send({
+//       success: true,
+//       message: "Login successful",
+//       user: { name: user.name, email: user.email, _id: user._id, role: user.role },
+//       token,
+//     });
+//   } catch (error) {
+//     res.status(500).send({ success: false, message: "Login failed", error });
+//   }
+// };
+
+// // Forgot Password Controller – Existing
+// export const forgotPasswordController = async (req, res) => {
+//   try {
+//     const { email, answer, newPassword } = req.body;
+//     if (!email || !answer || !newPassword) {
+//       return res.status(400).send({ message: "All fields are required" });
+//     }
+
+//     const user = await userModel.findOne({ email });
+//     if (!user) {
+//       return res.status(400).send({ success: false, message: "Invalid Credentials" });
+//     }
+
+//     if (user.answer === answer) {
+//       const hashed = await hashPassword(newPassword);
+//       await userModel.findOneAndUpdate({ email }, { password: hashed });
+
+//       const token = JWT.sign({ _id: user._id }, process.env.JWT_SECRET, {
+//         expiresIn: "7d",
+//       });
+
+//       res.status(200).send({
+//         success: true,
+//         message: "Password updated successfully",
+//         user: {
+//           name: user.name,
+//           email: user.email,
+//           _id: user._id,
+//           role: user.role,
+//         },
+//         token,
+//       });
+//     } else {
+//       return res.status(401).send({
+//         success: false,
+//         message: "Security answer did not match !!",
+//       });
+//     }
+//   } catch (error) {
+//     res.status(500).send({ success: false, message: "Something went wrong", error });
+//   }
+// };
+
+// // AllUsersController – Existing
+// export const AllUsersController = async (req, res) => {
+//   try {
+//     const allUsers = await userModel.find({}, { password: 0 });
+//     if (!allUsers) {
+//       return res.status(204).send({ success: true, message: "No data was found" });
+//     }
+//     res.status(200).send({ success: true, users: allUsers });
+//   } catch (error) {
+//     res.status(500).send({ success: false, message: "Something went wrong", error });
+//   }
+// };
+
+// // User Profile Controller – Existing
+// export const userProfileController = async (req, res) => {
+//   try {
+//     const user = await userModel.findById(req.user._id);
+//     if (!user) {
+//       return res.status(400).send({ success: false, message: "User not found" });
+//     }
+
+//     res.status(200).send({
+//       success: true,
+//       user,
+//       message: "User info fetched successfully",
+//     });
+//   } catch (error) {
+//     res.status(500).send({ success: false, error, message: "Something went wrong" });
+//   }
+// };
+
+
+// import { comparePassword, hashPassword } from "../helpers/authHelper.js";
+// import userModel from "../models/userModel.js";
+// import JWT from "jsonwebtoken";
+// import nodemailer from "nodemailer"; // ✅ For sending OTP
+
+// // ✅ Utility function to generate 6-digit OTP
+// const generateOTP = () => Math.floor(100000 + Math.random() * 900000).toString();
+
+// // ✅ Function to send OTP email
+// const sendOtpEmail = async (email, otp) => {
+//   const transporter = nodemailer.createTransport({
+//     service: "gmail",
+//     auth: {
+//       user: process.env.MAIL_USER,
+//       pass: process.env.MAIL_PASS,
+//     },
+//   });
+
+//   await transporter.sendMail({
+//     from: `"BikeRental App" <${process.env.MAIL_USER}>`,
+//     to: email,
+//     subject: "Your OTP Code",
+//     html: `<p>Your OTP is <strong>${otp}</strong>. It will expire in 5 minutes.</p>`,
+//   });
+// };
+
+// // ✅ Verify OTP Controller
+// export const verifyOtpController= async (req, res) => {
+//   try {
+//     const { email, otp } = req.body;
+//     if (!email || !otp) {
+//       return res.status(400).send({ success: false, message: "Email and OTP are required" });
+//     }
+
+//     const user = await userModel.findOne({ email });
+//     if (!user || !user.otp || !user.otp.code) {
+//       return res.status(404).send({ success: false, message: "OTP not found or expired" });
+//     }
+
+//     const isOtpValid = user.otp.code === otp;
+//     const isOtpExpired = new Date() > new Date(user.otp.expiry);
+
+//     if (!isOtpValid) {
+//       return res.status(401).send({ success: false, message: "Invalid OTP" });
+//     }
+
+//     if (isOtpExpired) {
+//       return res.status(410).send({ success: false, message: "OTP expired" });
+//     }
+
+//     // ✅ Clear OTP after successful verification
+//     user.otp = undefined;
+//     await user.save();
+
+//     res.status(200).send({ success: true, message: "OTP verified successfully" });
+//   } catch (error) {
+//     res.status(500).send({ success: false, message: "OTP verification failed", error });
+//   }
+// };
+
+
+// // ✅ SEND OTP Controller
+// export const sendOtpController = async (req, res) => {
+//   try {
+//     const { email } = req.body;
+//     if (!email) return res.status(400).send({ success: false, message: "Email is required" });
+
+//     const user = await userModel.findOne({ email });
+//     if (!user) return res.status(404).send({ success: false, message: "User not found" });
+
+//     const otp = generateOTP();
+//     const expiry = new Date(Date.now() + 1 * 60 * 1000); // 1 minutes
+
+//     user.otp = { code: otp, expiry };
+//     await user.save();
+//     await sendOtpEmail(email, otp);
+
+//     res.status(200).send({ success: true, message: "OTP sent successfully to email" });
+//   } catch (error) {
+//     res.status(500).send({ success: false, message: "Failed to send OTP", error });
+//   }
+// };
+
+// // ✅ REGISTER Controller
+// export const registerController = async (req, res) => {
+//   try {
+//     const { name, email, password, role, answer } = req.body;
+//     let isAdmin = false;
+
+//     if (!name) return res.send({ error: "Name is required" });
+//     if (!email) return res.send({ error: "Email is required" });
+//     if (!password) return res.send({ error: "Password is required" });
+//     if (!answer) return res.send({ error: "Security Question field is required" });
+
+//     if (email === "bikerent29@gmail.com") isAdmin = true;
+
+//     const existingUser = await userModel.findOne({ email });
+//     if (existingUser && !isAdmin) {
+//       return res.status(409).send({ success: false, message: "Email already exists !!!" });
+//     }
+
+//     const hashedPassword = await hashPassword(password);
+
+//     const user = await new userModel({
+//       name,
+//       email,
+//       password: hashedPassword,
+//       answer,
+//       role: isAdmin ? 1 : 0,
+//     }).save();
+
+//     res.status(201).send({
+//       success: true,
+//       message: "User registration successful",
+//       user: { name: user.name, email: user.email, _id: user._id },
+//     });
+//   } catch (error) {
+//     res.status(500).send({ success: false, message: "Registration error", error });
+//   }
+// };
+
+// // ✅ LOGIN Controller
+// export const loginController = async (req, res) => {
+//   try {
+//     const { email, password } = req.body;
+//     if (!email || !password) {
+//       return res.status(400).send({ success: false, message: "Invalid or missing credentials" });
+//     }
+
+//     const user = await userModel.findOne({ email });
+//     if (!user) {
+//       return res.status(401).send({ success: false, message: "Invalid credentials" });
+//     }
+
+//     const match = await comparePassword(password, user.password);
+//     if (!match) {
+//       return res.status(401).send({ success: false, message: "Invalid credentials" });
+//     }
+
+//     const token = JWT.sign(
+//       { _id: user._id, name: user.name, role: user.role },
+//       process.env.JWT_SECRET,
+//       { expiresIn: "7d" }
+//     );
+
+//     res.status(200).send({
+//       success: true,
+//       message: "Login successful",
+//       user: { name: user.name, email: user.email, _id: user._id, role: user.role },
+//       token,
+//     });
+//   } catch (error) {
+//     res.status(500).send({ success: false, message: "Login failed", error });
+//   }
+// };
+
+// // ✅ FORGOT PASSWORD Controller
+// export const forgotPasswordController = async (req, res) => {
+//   try {
+//     const { email, answer, newPassword } = req.body;
+//     if (!email || !answer || !newPassword) {
+//       return res.status(400).send({ message: "All fields are required" });
+//     }
+
+//     const user = await userModel.findOne({ email });
+//     if (!user) {
+//       return res.status(400).send({ success: false, message: "Invalid Credentials" });
+//     }
+
+//     if (user.answer !== answer) {
+//       return res.status(401).send({ success: false, message: "Security answer did not match!" });
+//     }
+
+//     const hashed = await hashPassword(newPassword);
+//     await userModel.findOneAndUpdate({ email }, { password: hashed });
+
+//     const token = JWT.sign({ _id: user._id }, process.env.JWT_SECRET, { expiresIn: "7d" });
+
+//     res.status(200).send({
+//       success: true,
+//       message: "Password updated successfully",
+//       user: { name: user.name, email: user.email, _id: user._id, role: user.role },
+//       token,
+//     });
+//   } catch (error) {
+//     res.status(500).send({ success: false, message: "Something went wrong", error });
+//   }
+// };
+
+// // ✅ GET ALL USERS
+// export const AllUsersController = async (req, res) => {
+//   try {
+//     const allUsers = await userModel.find({}, { password: 0 });
+//     if (!allUsers || allUsers.length === 0) {
+//       return res.status(204).send({ success: true, message: "No data found" });
+//     }
+//     res.status(200).send({ success: true, users: allUsers });
+//   } catch (error) {
+//     res.status(500).send({ success: false, message: "Something went wrong", error });
+//   }
+// };
+
+// // ✅ USER PROFILE Controller
+// export const userProfileController = async (req, res) => {
+//   try {
+//     const user = await userModel.findById(req.user._id);
+//     if (!user) {
+//       return res.status(400).send({ success: false, message: "User not found" });
+//     }
+
+//     res.status(200).send({
+//       success: true,
+//       user,
+//       message: "User info fetched successfully",
+//     });
+//   } catch (error) {
+//     res.status(500).send({ success: false, error, message: "Something went wrong" });
+//   }
+// };
+
+
+
 import { comparePassword, hashPassword } from "../helpers/authHelper.js";
 import userModel from "../models/userModel.js";
 import orderModel, { COMPLETED_OR_ACTIVE_RENTAL_STATUSES } from "../models/orderModel.js";
@@ -6,7 +649,6 @@ import nodemailer from "nodemailer";
 import fs from "fs";
 import { verifyDrivingLicenseDocument } from "../helpers/licenseVerificationHelper.js";
 import { OAuth2Client } from "google-auth-library";
-
 
 // ✅ Utility to generate 6-digit OTP
 const generateOTP = () => Math.floor(100000 + Math.random() * 900000).toString();
@@ -28,7 +670,6 @@ const sendOtpEmail = async (email, otp) => {
     html: `<p>Your OTP is <strong>${otp}</strong>. It will expire in 5 minutes.</p>`,
   });
 };
-
 
 export const registerController = async (req, res) => {
   try {
@@ -130,7 +771,6 @@ export const loginController = async (req, res) => {
 };
 
 // ✅ GOOGLE LOGIN / SIGNUP Controller
-
 export const googleLoginController = async (req, res) => {
   try {
     const { credential, accessToken } = req.body;
@@ -367,6 +1007,47 @@ export const resetPasswordController = async (req, res) => {
 };
 
 // ✅ GET ALL USERS (Newest first + order count)
+export const AllUsersController = async (req, res) => {
+  try {
+    const allUsers = await userModel
+      .find({}, { password: 0 })
+      .sort({ createdAt: -1 });
+
+    if (!allUsers || allUsers.length === 0) {
+      return res.status(200).send({ success: true, users: [] });
+    }
+
+    // Attach order counts (only count confirmed, active, or delivered rentals)
+    let orderCountMap = {};
+    try {
+      const orders = await orderModel.find(
+        {
+          status: { $in: COMPLETED_OR_ACTIVE_RENTAL_STATUSES },
+        },
+        "renter"
+      );
+      orders.forEach((o) => {
+        if (o.renter) {
+          const id = o.renter.toString();
+          orderCountMap[id] = (orderCountMap[id] || 0) + 1;
+        }
+      });
+    } catch (orderErr) {
+      console.warn("Could not aggregate order counts:", orderErr.message);
+    }
+
+    const usersWithStats = allUsers.map((u) => {
+      const uObj = u.toObject();
+      uObj.ordersCount = orderCountMap[u._id.toString()] || 0;
+      uObj.hasLicense = Boolean((u.licenseFile && u.licenseFile.data) || u.licenseNumber);
+      return uObj;
+    });
+
+    res.status(200).send({ success: true, users: usersWithStats });
+  } catch (error) {
+    res.status(500).send({ success: false, message: "Something went wrong", error: error.message });
+  }
+};
 
 export const userProfileController = async (req, res) => {
   try {
@@ -470,7 +1151,75 @@ export const editUserController = async (req, res) => {
 };
 
 // ✅ GET User by ID (Admin or Self)
+export const getUserByIdController = async (req, res) => {
+  try {
+    const { id } = req.params;
+    if (!id) {
+      return res.status(400).json({ success: false, message: "User ID is required" });
+    }
 
+    if (req.user._id.toString() !== id.toString() && req.user.role !== 1) {
+      return res.status(403).json({ success: false, message: "Unauthorized access" });
+    }
+
+    const user = await userModel.findById(id).select("-password");
+    if (!user) {
+      return res.status(404).json({ success: false, message: "User not found" });
+    }
+
+    const hasLicense = Boolean((user.licenseFile && user.licenseFile.data) || user.licenseNumber);
+
+    res.status(200).json({
+      success: true,
+      user: {
+        _id: user._id,
+        name: user.name,
+        email: user.email,
+        phone: user.phone,
+        gender: user.gender,
+        role: user.role,
+        licenseNumber: user.licenseNumber,
+        hasLicense,
+        createdAt: user.createdAt,
+      },
+    });
+  } catch (error) {
+    res.status(500).json({ success: false, message: "Failed to fetch user", error: error.message });
+  }
+};
+
+// ✅ DELETE User by ID (Admin only)
+export const deleteUserController = async (req, res) => {
+  try {
+    const { id } = req.params;
+    if (!id) {
+      return res.status(400).json({ success: false, message: "User ID is required" });
+    }
+
+    // Safety check: Prevent admin from deleting themselves
+    if (req.user._id.toString() === id.toString()) {
+      return res.status(400).json({
+        success: false,
+        message: "You cannot delete your own admin account.",
+      });
+    }
+
+    const deletedUser = await userModel.findByIdAndDelete(id);
+    if (!deletedUser) {
+      return res.status(404).json({ success: false, message: "User not found" });
+    }
+
+    res.status(200).json({
+      success: true,
+      message: `User ${deletedUser.name || ""} deleted successfully from database.`,
+      userId: id,
+    });
+  } catch (error) {
+    res.status(500).json({ success: false, message: "Failed to delete user", error: error.message });
+  }
+};
+
+// ✅ PATCH partial contact details (phone / gender) for signed-in user
 export const patchProfileContactController = async (req, res) => {
   try {
     const { phone, gender } = req.body || {};
@@ -526,7 +1275,6 @@ export const patchProfileContactController = async (req, res) => {
     });
   }
 };
-
 
 export const updateLicenseDetails = async (req, res) => {
   try {
