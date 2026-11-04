@@ -13,6 +13,7 @@ dotenv.config({ path: path.join(__dirname, ".env") });
 
 import ConnectDb from "./config/ConnectDb.js";
 import authRoutes from "./routes/authRoute.js";
+import categoryRoutes from "./routes/categoryRoute.js";
 
 ConnectDb();
 
@@ -24,6 +25,7 @@ app.use("/public", express.static(path.join(__dirname, "public")));
 app.use(morgan("dev"));
 
 app.use("/api/v1/auth", authRoutes);
+app.use("/api/v1/category", categoryRoutes);
 
 app.get("/", (req, res) => {
   res.send({ message: "Welcome to this website" });
