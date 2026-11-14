@@ -3,6 +3,7 @@ import colors from "colors";
 import dotenv from "dotenv";
 import morgan from "morgan";
 import cors from "cors";
+import Razorpay from "razorpay";
 import path from "path";
 import { fileURLToPath } from "url";
 
@@ -16,6 +17,7 @@ import authRoutes from "./routes/authRoute.js";
 import categoryRoutes from "./routes/categoryRoute.js";
 import bikeRoutes from "./routes/bikeRoute.js";
 import orderRoutes from "./routes/orderRoute.js";
+import paymentRoute from "./routes/paymentRoute.js";
 
 ConnectDb();
 
@@ -30,6 +32,7 @@ app.use("/api/v1/auth", authRoutes);
 app.use("/api/v1/category", categoryRoutes);
 app.use("/api/v1/bike", bikeRoutes);
 app.use("/api/v1/order", orderRoutes);
+app.use("/api/v1", paymentRoute);
 
 app.get("/", (req, res) => {
   res.send({ message: "Welcome to this website" });
@@ -41,4 +44,9 @@ app.listen(PORT, () => {
   console.log(
     `Server running on mode ${process.env.DEV_MODE || "development"} on ${PORT}`.bgWhite.black
   );
+});
+
+export const instance = new Razorpay({
+  key_id: process.env.RAZORPAY_API_KEY || "rzp_test_placeholder",
+  key_secret: process.env.RAZORPAY_API_SECRET || "placeholder",
 });

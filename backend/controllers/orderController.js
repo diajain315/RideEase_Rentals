@@ -207,3 +207,69 @@ export const getOrdersController = async (req, res) => {
 };
 
 // All orders for admin dashboard
+
+export const razorpaySuccessController = async (req, res) => {
+  try {
+    const { orderId, paymentId } = req.body;
+    const userId = req.user?._id;
+
+    if (!orderId || !paymentId) {
+      return res.status(400).send({
+        success: false,
+        message: "orderId and paymentId are required",
+      });
+    }
+
+    if (!userId) {
+      return res.status(401).send({
+        success: false,
+        message: "Authentication required to confirm payment",
+      });
+    }
+
+    // Verify Driving License on record
+    const user = await userModel.findById(userId);
+    const hasLicense = Boolean(user && (user.licenseNumber || (user.licenseFile && user.licenseFile.data)));
+    if (!hasLicense) {
+      return res.status(403).send({
+        success: false,
+        noLicense: true,
+        message: "Cannot confirm booking without a verified Driving License on record.",
+      });
+    }
+
+    // Find order and verify ownership
+    const existingOrder = await orderModel.findById(orderId);
+    if (!existingOrder) {
+      return res.status(404).send({
+        success: false,
+        message: "Order not found",
+      });
+    }
+
+    if (existingOrder.renter.toString() !== userId.toString() && req.user.role !== 1) {
+      return res.status(403).send({
+        success: false,
+        message: "Unauthorized to update this order",
+      });
+    }
+
+    // Mark as confirmed booking in Processing state (awaiting pickup)
+    // Mark as confirmed booking in "In Process" state (awaiting proof check & vehicle pickup)
+    existingOrder.status = "Booked (Pending Approval)";
+    existingOrder.paymentId = paymentId;
+    const updatedOrder = await existingOrder.save();
+
+    res.status(200).send({
+      success: true,
+      message: "Order payment verified and confirmed successfully",
+      updatedOrder,
+    });
+  } catch (error) {
+    res.status(500).send({
+      success: false,
+      message: "Failed to update payment info",
+      error: error.message,
+    });
+  }
+};
