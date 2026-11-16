@@ -5,6 +5,7 @@ import {
   makeOrderController,
   razorpaySuccessController,
   getBikeBookedSlotsController,
+  cancelHoldController,
 } from "../controllers/orderController.js";
 import BikeOrder from "../models/orderModel.js";
 import userModel from "../models/userModel.js";
@@ -12,6 +13,7 @@ import userModel from "../models/userModel.js";
 const router = express.Router();
 
 router.get("/bike-booked-slots/:bikeId", getBikeBookedSlotsController);
+router.delete("/cancel-hold/:orderId", requireSignIn, cancelHoldController);
 router.post("/make-order", requireSignIn, makeOrderController);
 router.get("/orders", requireSignIn, getOrdersController);
 router.post("/razorpay-success", requireSignIn, razorpaySuccessController);

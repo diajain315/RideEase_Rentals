@@ -85,6 +85,59 @@ export const getBikeBookedSlotsController = async (req, res) => {
 
 // 🗑️ Cancel / Release temporary checkout hold early
 
+export const cancelHoldController = async (req, res) => {
+  try {
+    const { orderId } = req.params;
+    const userId = req.user?._id;
+
+    if (!orderId) {
+      return res.status(400).send({
+        success: false,
+        message: "Order ID is required to cancel hold",
+      });
+    }
+
+    const order = await orderModel.findById(orderId);
+    if (!order) {
+      return res.status(404).send({
+        success: false,
+        message: "Booking hold not found or already released",
+      });
+    }
+
+    // Ensure only the renter or admin can cancel an unconfirmed checkout hold
+    if (order.renter?.toString() !== userId?.toString() && req.user?.role !== 1) {
+      return res.status(403).send({
+        success: false,
+        message: "Unauthorized to cancel this hold",
+      });
+    }
+
+    // Only allow cancelling unconfirmed hold orders (not confirmed / paid bookings)
+    if (!PENDING_CHECKOUT_STATUSES.includes(order.status)) {
+      return res.status(400).send({
+        success: false,
+        message: "Only unconfirmed checkout holds can be released.",
+      });
+    }
+
+    await orderModel.findByIdAndDelete(orderId);
+
+    res.status(200).send({
+      success: true,
+      message: "Booking hold released and dates unlocked successfully",
+    });
+  } catch (error) {
+    res.status(500).send({
+      success: false,
+      message: "Something went wrong while releasing booking hold",
+      error: error.message,
+    });
+  }
+};
+
+// registering orders from users with concurrency & date overlap locking
+
 export const makeOrderController = async (req, res) => {
   try {
     const { bikeId, totalAmt, startDate, endDate } = req.body;
