@@ -43,7 +43,7 @@ const UploadLicense = () => {
         state: {
           requiredProfileCompletion: true,
           from: location.state?.from,
-          // pending order state
+          orderData: location.state?.orderData,
         },
       });
     } else if (userInfo && userInfo.role !== 1 && userInfo.hasLicense) {

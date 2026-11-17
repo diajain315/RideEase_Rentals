@@ -110,7 +110,7 @@ export default function Order() {
 
   const [cancellingHold, setCancellingHold] = useState(false);
 
-  // Track active holds and other users' bookings
+  // Distinguish between the current user's own active hold and other users' bookings
   const ownHold = bookedSlots.find((slot) => slot.isOwnHold);
   const otherUsersSlots = bookedSlots.filter((slot) => !slot.isOwnHold);
 

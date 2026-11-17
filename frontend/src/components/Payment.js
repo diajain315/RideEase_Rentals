@@ -250,5 +250,3 @@ const Payment = () => {
 
 export default Payment;
 
-
-// Initial Razorpay checkout integration
