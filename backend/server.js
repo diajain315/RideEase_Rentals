@@ -18,6 +18,7 @@ import categoryRoutes from "./routes/categoryRoute.js";
 import bikeRoutes from "./routes/bikeRoute.js";
 import orderRoutes from "./routes/orderRoute.js";
 import paymentRoute from "./routes/paymentRoute.js";
+import reviewRoutes from "./routes/reviewRoute.js";
 
 ConnectDb();
 
@@ -33,6 +34,7 @@ app.use("/api/v1/category", categoryRoutes);
 app.use("/api/v1/bike", bikeRoutes);
 app.use("/api/v1/order", orderRoutes);
 app.use("/api/v1", paymentRoute);
+app.use("/api/v1/review", reviewRoutes);
 
 app.get("/", (req, res) => {
   res.send({ message: "Welcome to this website" });
