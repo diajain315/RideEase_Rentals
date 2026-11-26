@@ -7,7 +7,6 @@ import userModel from "../models/userModel.js";
 import JWT from "jsonwebtoken";
 
 // 🔒 Get all booked/locked date slots for a specific vehicle
-
 export const getBikeBookedSlotsController = async (req, res) => {
   try {
     const { bikeId } = req.params;
@@ -84,7 +83,6 @@ export const getBikeBookedSlotsController = async (req, res) => {
 };
 
 // 🗑️ Cancel / Release temporary checkout hold early
-
 export const cancelHoldController = async (req, res) => {
   try {
     const { orderId } = req.params;
@@ -137,7 +135,6 @@ export const cancelHoldController = async (req, res) => {
 };
 
 // registering orders from users with concurrency & date overlap locking
-
 export const makeOrderController = async (req, res) => {
   try {
     const { bikeId, totalAmt, startDate, endDate } = req.body;
@@ -237,7 +234,6 @@ export const makeOrderController = async (req, res) => {
 };
 
 // Order of a single user
-
 export const getOrdersController = async (req, res) => {
   try {
     const orders = await orderModel
@@ -260,7 +256,107 @@ export const getOrdersController = async (req, res) => {
 };
 
 // All orders for admin dashboard
+export const AllOrdersController = async (req, res) => {
+  try {
+    const orders = await orderModel
+      .find({ status: { $nin: PENDING_CHECKOUT_STATUSES } })
+      .populate("bikes", "-photo")
+      .populate("renter", "name email phone licenseNumber")
+      .sort({ createdAt: -1 });
 
+    const renterIds = orders
+      .map((o) => o.renter?._id)
+      .filter((id) => Boolean(id));
+
+    // Find users who have either licenseFile.data or licenseNumber
+    let licenseUserSet = new Set();
+    if (renterIds.length > 0) {
+      const usersWithLicense = await userModel
+        .find(
+          {
+            _id: { $in: renterIds },
+            $or: [
+              { "licenseFile.data": { $exists: true, $ne: null } },
+              { licenseNumber: { $exists: true, $ne: "" } },
+            ],
+          },
+          "_id"
+        )
+        .lean();
+
+      licenseUserSet = new Set(usersWithLicense.map((u) => u._id.toString()));
+    }
+
+    const ordersWithLicenseInfo = orders.map((order) => {
+      const orderObj = order.toObject();
+      if (orderObj.renter) {
+        orderObj.renter.hasLicense = licenseUserSet.has(orderObj.renter._id.toString());
+      }
+      return orderObj;
+    });
+
+    res.status(200).send({
+      success: true,
+      message: "Fetched all orders successfully",
+      orders: ordersWithLicenseInfo,
+    });
+  } catch (error) {
+    res.status(500).send({
+      success: false,
+      message: "Something went wrong while fetching all orders",
+      error: error.message,
+    });
+  }
+};
+
+// Update order status (admin)
+export const updateStatusController = async (req, res) => {
+  try {
+    const { orderId } = req.params;
+    const { status } = req.body;
+
+    if (!status) {
+      return res.status(400).send({
+        success: false,
+        message: "Status field is required",
+      });
+    }
+
+    if (!RENTAL_STATUSES.includes(status)) {
+      return res.status(400).send({
+        success: false,
+        message: `Invalid rental status. Allowed values: ${RENTAL_STATUSES.join(", ")}`,
+      });
+    }
+
+    const updatedOrder = await orderModel.findByIdAndUpdate(
+      orderId,
+      { status },
+      { new: true, runValidators: true }
+    );
+
+    if (!updatedOrder) {
+      return res.status(404).send({
+        success: false,
+        message: "Order not found",
+      });
+    }
+
+    res.status(200).send({
+      success: true,
+      message: "Order status updated successfully",
+      updatedOrder,
+    });
+  } catch (error) {
+    res.status(500).send({
+      success: false,
+      message: "Something went wrong while updating order status",
+      error: error.message,
+    });
+  }
+};
+
+// Razorpay payment success controller
 export const razorpaySuccessController = async (req, res) => {
   try {
     const { orderId, paymentId } = req.body;
