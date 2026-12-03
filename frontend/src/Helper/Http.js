@@ -1,8 +1,12 @@
 import axios from "axios";
 
-// ✅ Force it to use localhost and your local port
+const baseURL =
+  process.env.REACT_APP_API_URL ||
+  process.env.REACT_APP_API ||
+  "http://localhost:5001";
+
 const Http = axios.create({
-  baseURL: "http://localhost:5001", 
+  baseURL,
 });
 
 Http.interceptors.request.use(
