@@ -192,50 +192,72 @@ export const verifyDrivingLicenseDocument = async (
         }
       }
 
-      // Fallback: query Gemini ListModels API, sort newest first, and try available flash/pro models
-      try {
-        const listRes = await fetch(
-          `https://generativelanguage.googleapis.com/v1beta/models?key=${encodeURIComponent(geminiKey)}`
-        );
-        if (listRes.ok) {
-          const listData = await listRes.json();
-          const available = (listData.models || [])
-            .filter(
-              (m) =>
-                Array.isArray(m.supportedGenerationMethods) &&
-                m.supportedGenerationMethods.includes("generateContent") &&
-                /gemini/i.test(m.name || "")
-            )
-            .map((m) => m.name.replace(/^models\//, ""))
-            .filter((name) => !tryModels.includes(name))
-            .sort((a, b) => b.localeCompare(a));
-
-          geminiNotices.push(`listModels: ${available.slice(0, 10).join(",")}`);
-
-          for (const discoveredModel of available.slice(0, 8)) {
-            try {
-              return await runGeminiWithModel(discoveredModel);
-            } catch (err2) {
-              const msg2 = err2?.message || String(err2);
-              geminiNotices.push(`${discoveredModel}: ${msg2.slice(0, 300)}`);
+      // Fallback: route via US-hosted Gemini relay if direct region is restricted
+      const relayUrl = (
+        process.env.GEMINI_PROXY_URL || "https://ride-ease-rentals.vercel.app/api/verify-dl"
+      ).trim();
+      if (relayUrl && base64Data.length <= 4200000) {
+        try {
+          const relayRes = await fetch(relayUrl, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              apiKey: geminiKey,
+              mimeType: geminiMimeType,
+              base64Data,
+              prompt,
+            }),
+          });
+          if (relayRes.ok) {
+            const relayData = await relayRes.json();
+            if (relayData?.ok) {
+              return {
+                isValid: Boolean(relayData.isDrivingLicense),
+                engine: relayData.engine || "gemini-vision:relay",
+                confidence: relayData.confidence || 0.9,
+                reason: relayData.reason,
+                extractedDl: relayData.extractedLicenseNumber || null,
+              };
             }
+          } else {
+            const relayErr = await relayRes.text();
+            geminiNotices.push(`relay HTTP ${relayRes.status}: ${relayErr.slice(0, 200)}`);
           }
-        } else {
-          const errBody = await listRes.text();
-          geminiNotices.push(`listModels HTTP ${listRes.status}: ${errBody.slice(0, 300)}`);
+        } catch (relayErr) {
+          geminiNotices.push(`relay err: ${relayErr?.message || relayErr}`);
         }
-      } catch (listErr) {
-        geminiNotices.push(`listModels err: ${listErr?.message || listErr}`);
       }
     }
 
-    // 3. Digital PDF Driving License fallback when Gemini is unavailable
+    // 3. Digital PDF Driving License fallback when Gemini is unavailable:
+    // check raw PDF stream for official DL / DigiLocker / Parivahan markers instead of blind pass
     if (docType === "pdf") {
+      const pdfText = normalizeText(fileBuffer.toString("latin1"));
+      const pdfMarkers = [
+        "DRIVING LICENCE",
+        "DRIVING LICENSE",
+        "PARIVAHAN",
+        "SARATHI",
+        "DIGILOCKER",
+        "TRANSPORT DEPARTMENT",
+        "UNION OF INDIA",
+        "DL NO",
+      ];
+      const matchedPdfMarker = pdfMarkers.find((m) => pdfText.includes(m));
+      if (matchedPdfMarker) {
+        return {
+          isValid: true,
+          engine: "digital-pdf",
+          confidence: 0.9,
+          reason: `Digital Driving License PDF verified (${matchedPdfMarker}).`,
+        };
+      }
       return {
-        isValid: true,
+        isValid: false,
         engine: "digital-pdf",
-        confidence: 0.95,
-        reason: "Digital Driving License document (PDF format) accepted.",
+        confidence: 0.85,
+        reason:
+          "Uploaded PDF could not be verified as an official Driving License. Please upload a clear photo or official DigiLocker/Parivahan Driving License PDF.",
       };
     }
 
@@ -289,11 +311,13 @@ export const verifyDrivingLicenseDocument = async (
     ];
 
     let score = 0;
+    let hasStrongOrMediumKeyword = false;
     const foundKeywords = [];
 
     strongKeywords.forEach((kw) => {
       if (cleanText.includes(kw)) {
         score += 3;
+        hasStrongOrMediumKeyword = true;
         foundKeywords.push(kw);
       }
     });
@@ -301,6 +325,7 @@ export const verifyDrivingLicenseDocument = async (
     mediumKeywords.forEach((kw) => {
       if (cleanText.includes(kw)) {
         score += 2;
+        hasStrongOrMediumKeyword = true;
         foundKeywords.push(kw);
       }
     });
@@ -333,8 +358,8 @@ export const verifyDrivingLicenseDocument = async (
       }
     }
 
-    // Threshold check: Score >= 4 indicates authentic Driving License
-    const isDl = score >= 4;
+    // Threshold check: Score >= 4 AND at least one genuine DL keyword prevents random IDs from passing
+    const isDl = score >= 4 && hasStrongOrMediumKeyword;
 
     if (isDl) {
       return {
