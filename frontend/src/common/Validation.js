@@ -52,6 +52,14 @@ export const ValidateForgotPassword = Yup.object().shape({
   answer: Yup.string().required("*Security answer is required"),
 });
 
+const currentYear = new Date().getFullYear();
+const yearValidation = Yup.number()
+  .typeError("*Mfg year must be a valid number")
+  .integer("*Mfg year must be a whole number")
+  .min(1900, "*Mfg year cannot be before 1900")
+  .max(currentYear, `*Mfg year cannot be in the future (max ${currentYear})`)
+  .required("*Mfg year is required");
+
 // Adding a new bike requires selecting a photo
 export const ValidateBikeAdd = Yup.object().shape({
   name: Yup.string().required("*Bike Name is required"),
@@ -59,6 +67,7 @@ export const ValidateBikeAdd = Yup.object().shape({
   price: Yup.number().required("*Price is required"),
   description: Yup.string().required("*Description is required"),
   category: Yup.string().required("*Category is required"),
+  year: yearValidation,
   photo: Yup.mixed().required("Image selection is required"),
 });
 
@@ -69,6 +78,7 @@ export const ValidateBikeEdit = Yup.object().shape({
   price: Yup.number().required("*Price is required"),
   description: Yup.string().required("*Description is required"),
   category: Yup.string().required("*Category is required"),
+  year: yearValidation,
   photo: Yup.mixed().nullable().notRequired(),
 });
 

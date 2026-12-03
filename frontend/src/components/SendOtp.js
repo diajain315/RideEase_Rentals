@@ -27,7 +27,7 @@ const SendOtp = () => {
         message.error(res.data.message || "Failed to send OTP");
       }
     } catch (error) {
-      message.error("Something went wrong while sending OTP!");
+      message.error(error?.response?.data?.message || "Something went wrong while sending OTP!");
     } finally {
       setLoading(false);
     }
@@ -47,7 +47,7 @@ const SendOtp = () => {
         message.error(res.data.message || "Invalid OTP");
       }
     } catch (error) {
-      message.error("Something went wrong while verifying OTP!");
+      message.error(error?.response?.data?.message || "Something went wrong while verifying OTP!");
     } finally {
       setLoading(false);
     }
@@ -75,7 +75,7 @@ const SendOtp = () => {
       }
     } catch (error) {
       console.log(error);
-      message.error("Something went wrong while resetting password!");
+      message.error(error?.response?.data?.message || "Something went wrong while resetting password!");
     } finally {
       setLoading(false);
     }

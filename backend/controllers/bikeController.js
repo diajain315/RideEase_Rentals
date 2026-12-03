@@ -3,6 +3,19 @@
   import path from "path";
   import slugify from "slugify";
 
+  /**
+   * Validates bike manufacture year (must be an integer between 1900 and the current year).
+   */
+  const getMfgYearError = (year) => {
+    if (!year) return "Year is required";
+    const currentYear = new Date().getFullYear();
+    const parsedYear = Number(year);
+    if (!Number.isInteger(parsedYear) || parsedYear < 1900 || parsedYear > currentYear) {
+      return `Manufacture year must be between 1900 and ${currentYear}`;
+    }
+    return null;
+  };
+
   export const addBikeController = async (req, res) => {
   console.log("🔥🔥🔥 CONTROLLER HIT! 🔥🔥🔥");
   console.log("📦 req.fields:", req.fields);
@@ -88,10 +101,11 @@
         message: "Start Type is required",
       });
 
-    if (!year)
+    const yearError = getMfgYearError(year);
+    if (yearError)
       return res.status(422).send({
         success: false,
-        message: "Year is required",
+        message: yearError,
       });
 
     if (!kilometers)
@@ -253,7 +267,8 @@
       if (!price) return res.status(422).send({ message: "Price is required" });
       if (!category) return res.status(422).send({ message: "Category is required" });
       if (!startType) return res.status(422).send({ message: "Start type is required" });
-      if (!year) return res.status(422).send({ message: "Year is required" });
+      const yearError = getMfgYearError(year);
+      if (yearError) return res.status(422).send({ success: false, message: yearError });
       if (!kilometers) return res.status(422).send({ message: "Kilometers is required" });
       if (!petrolCapacity) return res.status(422).send({ message: "Petrol capacity is required" });
       if (photo && photo.size > 5000000) {

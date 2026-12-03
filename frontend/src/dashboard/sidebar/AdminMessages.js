@@ -111,8 +111,12 @@ const AdminMessages = () => {
 
     setSubmitting(true);
     Http.post(`/api/v1/contact/admin/reply/${targetMsg._id}`, { reply: replyText.trim() })
-      .then(() => {
-        antMessage.success('Official response sent and ticket locked!');
+      .then((res) => {
+        if (res?.data?.emailSent === false) {
+          antMessage.warning(res.data.message || 'Reply saved, but email notification could not be sent.');
+        } else {
+          antMessage.success('Official response sent and ticket locked!');
+        }
         const now = new Date();
         const updatedMsg = {
           ...targetMsg,

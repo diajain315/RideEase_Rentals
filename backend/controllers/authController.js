@@ -645,29 +645,22 @@ import { comparePassword, hashPassword } from "../helpers/authHelper.js";
 import userModel from "../models/userModel.js";
 import orderModel, { COMPLETED_OR_ACTIVE_RENTAL_STATUSES } from "../models/orderModel.js";
 import JWT from "jsonwebtoken";
-import nodemailer from "nodemailer";
 import fs from "fs";
 import { verifyDrivingLicenseDocument } from "../helpers/licenseVerificationHelper.js";
+import { sendEmail } from "../helpers/emailHelper.js";
 import { OAuth2Client } from "google-auth-library";
 
 // ✅ Utility to generate 6-digit OTP
 const generateOTP = () => Math.floor(100000 + Math.random() * 900000).toString();
 
-// ✅ Nodemailer setup to send OTP email
+// ✅ Send OTP email via HTTPS provider or bounded SMTP
 const sendOtpEmail = async (email, otp) => {
-  const transporter = nodemailer.createTransport({
-    service: "gmail",
-    auth: {
-      user: process.env.MAIL_USER,
-      pass: process.env.MAIL_PASS,
-    },
-  });
-
-  await transporter.sendMail({
-    from: `"RideEase App" <${process.env.MAIL_USER}>`,
+  await sendEmail({
+    fromName: "RideEase App",
     to: email,
     subject: "Your OTP Code",
     html: `<p>Your OTP is <strong>${otp}</strong>. It will expire in 5 minutes.</p>`,
+    text: `Your RideEase OTP is ${otp}. It will expire in 5 minutes.`,
   });
 };
 
@@ -1319,7 +1312,7 @@ export const updateLicenseDetails = async (req, res) => {
       };
     }
 
-    const effectiveLicenseNumber = licenseNumber || "VERIFIED-DL";
+    const effectiveLicenseNumber = licenseNumber || verification.extractedDl || "VERIFIED-DL";
 
     const user = await userModel.findByIdAndUpdate(
       targetUserId,

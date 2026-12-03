@@ -156,10 +156,23 @@ const AddBike = () => {
                   name="year"
                   rules={[
                     { required: true, message: "Enter manufacture year!" },
-                    { pattern: /^(19|20)\d{2}$/, message: "Valid 4-digit year" },
+                    { pattern: /^(19|20)\d{2}$/, message: "Enter a valid 4-digit year" },
+                    {
+                      validator: (_, value) => {
+                        if (!value) return Promise.resolve();
+                        const numYear = Number(value);
+                        const currentYear = new Date().getFullYear();
+                        if (numYear < 1900 || numYear > currentYear) {
+                          return Promise.reject(
+                            new Error(`Manufacture year must be between 1900 and ${currentYear}`)
+                          );
+                        }
+                        return Promise.resolve();
+                      },
+                    },
                   ]}
                 >
-                  <Input placeholder="2023" className="rounded-xl border-slate-200 py-2" />
+                  <Input placeholder={String(new Date().getFullYear())} maxLength={4} className="rounded-xl border-slate-200 py-2" />
                 </Form.Item>
 
                 <Form.Item

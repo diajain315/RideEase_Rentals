@@ -53,7 +53,7 @@ const safeOcrRun = (imageBuffer) => {
   return new Promise((resolve) => {
     const timeout = setTimeout(() => {
       resolve("");
-    }, 7000);
+    }, 15000);
 
     Tesseract.recognize(imageBuffer, "eng")
       .then((result) => {
@@ -94,17 +94,7 @@ export const verifyDrivingLicenseDocument = async (
     const fileBuffer = fs.readFileSync(filePath);
     const docType = detectDocumentType(fileBuffer, mimeType, originalName);
 
-    // 1. Digital PDF Driving License (e.g., from Parivahan/DigiLocker)
-    if (docType === "pdf") {
-      return {
-        isValid: true,
-        engine: "digital-pdf",
-        confidence: 0.95,
-        reason: "Digital Driving License document (PDF format) accepted.",
-      };
-    }
-
-    // 2. Reject unsupported or corrupt non-image files
+    // 1. Reject unsupported or corrupt non-image/non-PDF files
     if (docType === "unknown") {
       return {
         isValid: false,
@@ -114,67 +104,84 @@ export const verifyDrivingLicenseDocument = async (
       };
     }
 
-    // 3. Try Gemini Vision AI if API key is configured
+    // 2. Try Gemini Vision AI if API key is configured (handles both images and PDFs)
     const geminiKey = process.env.GEMINI_API_KEY || process.env.GOOGLE_API_KEY;
     if (geminiKey) {
-      try {
-        const { GoogleGenerativeAI } = await import("@google/generative-ai");
-        const genAI = new GoogleGenerativeAI(geminiKey);
-        const model = genAI.getGenerativeModel({ model: "gemini-1.5-flash" });
+      const geminiMimeType = docType === "pdf" ? "application/pdf" : `image/${docType}`;
+      const base64Data = fileBuffer.toString("base64");
+      const prompt = `
+        You are a strict KYC Document Verification AI for a vehicle rental company.
+        Analyze this uploaded document carefully.
+        
+        Determine:
+        1. Is this document a genuine government-issued Driving License card or official digital e-Driving License (e.g., DigiLocker/Parivahan)? (It must NOT be a selfie, pet, random object, car/bike photo, passport, Aadhaar card, PAN card, utility bill, random PDF, or blank screen).
+        2. Can you read driving license details on it?
+        
+        Respond ONLY with a JSON object in this exact format (no markdown fences, no extra text):
+        {
+          "isDrivingLicense": true,
+          "confidence": 0.95,
+          "detectedDocType": "Driving License",
+          "extractedLicenseNumber": "...",
+          "extractedName": "...",
+          "reason": "Clear driving license showing transport department and vehicle classes."
+        }
+        If it is NOT a driving license, set:
+        {
+          "isDrivingLicense": false,
+          "confidence": 0.98,
+          "detectedDocType": "Unknown / Non-DL",
+          "extractedLicenseNumber": null,
+          "extractedName": null,
+          "reason": "The uploaded file is not a Driving License. Detected: [what you saw]."
+        }
+      `;
 
-        const base64Data = fileBuffer.toString("base64");
-        const prompt = `
-          You are a strict KYC Document Verification AI for a vehicle rental company.
-          Analyze this image carefully.
-          
-          Determine:
-          1. Is this image a genuine government-issued Driving License card or paper document? (It must NOT be a selfie, pet, random object, car photo, passport, aadhaar card, PAN card, utility bill, or blank screen).
-          2. Can you read driving license details on it?
-          
-          Respond ONLY with a JSON object in this exact format (no markdown fences, no extra text):
-          {
-            "isDrivingLicense": true,
-            "confidence": 0.95,
-            "detectedDocType": "Driving License",
-            "extractedLicenseNumber": "...",
-            "extractedName": "...",
-            "reason": "Clear driving license showing transport department and vehicle classes."
-          }
-          If it is NOT a driving license, set:
-          {
-            "isDrivingLicense": false,
-            "confidence": 0.98,
-            "detectedDocType": "Unknown / Non-DL",
-            "extractedLicenseNumber": null,
-            "extractedName": null,
-            "reason": "The uploaded image is not a Driving License. Detected: [what you saw]."
-          }
-        `;
+      const { GoogleGenerativeAI } = await import("@google/generative-ai");
+      const genAI = new GoogleGenerativeAI(geminiKey);
 
-        const result = await model.generateContent([
-          prompt,
-          {
-            inlineData: {
-              data: base64Data,
-              mimeType: `image/${docType}`,
+      for (const modelName of ["gemini-2.5-flash", "gemini-2.0-flash"]) {
+        try {
+          const model = genAI.getGenerativeModel({ model: modelName });
+          const result = await model.generateContent([
+            prompt,
+            {
+              inlineData: {
+                data: base64Data,
+                mimeType: geminiMimeType,
+              },
             },
-          },
-        ]);
+          ]);
 
-        const responseText = result.response.text();
-        const cleanedJson = responseText.replace(/```json/g, "").replace(/```/g, "").trim();
-        const parsed = JSON.parse(cleanedJson);
+          const responseText = result.response.text();
+          const cleanedJson = responseText.replace(/```json/g, "").replace(/```/g, "").trim();
+          const parsed = JSON.parse(cleanedJson);
 
-        return {
-          isValid: Boolean(parsed.isDrivingLicense),
-          engine: "gemini-vision",
-          confidence: parsed.confidence || 0.9,
-          reason: parsed.reason || (parsed.isDrivingLicense ? "Valid Driving License verified by AI" : "Document rejected as not a Driving License"),
-          extractedDl: parsed.extractedLicenseNumber || null,
-        };
-      } catch (geminiErr) {
-        console.warn("Notice: Gemini Vision verification notice:", geminiErr.message);
+          return {
+            isValid: Boolean(parsed.isDrivingLicense),
+            engine: `gemini-vision:${modelName}`,
+            confidence: parsed.confidence || 0.9,
+            reason:
+              parsed.reason ||
+              (parsed.isDrivingLicense
+                ? "Valid Driving License verified by AI"
+                : "Document rejected as not a Driving License"),
+            extractedDl: parsed.extractedLicenseNumber || null,
+          };
+        } catch (geminiErr) {
+          console.warn(`Notice: Gemini (${modelName}) verification failed:`, geminiErr.message);
+        }
       }
+    }
+
+    // 3. Digital PDF Driving License fallback when Gemini is unavailable
+    if (docType === "pdf") {
+      return {
+        isValid: true,
+        engine: "digital-pdf",
+        confidence: 0.95,
+        reason: "Digital Driving License document (PDF format) accepted.",
+      };
     }
 
     // 4. Safe In-House OCR Verification Engine (Tesseract.js)

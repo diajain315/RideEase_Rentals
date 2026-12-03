@@ -6,7 +6,6 @@ import {
   AppstoreOutlined,
   CarOutlined,
   ShoppingCartOutlined,
-  DownloadOutlined,
   MailOutlined,
 } from "@ant-design/icons";
 import { Link, useLocation } from "react-router-dom";
@@ -98,29 +97,6 @@ export default function Sidebar() {
               </Link>
             </Menu.Item>
           ))}
-
-          <div className="my-3 border-t border-slate-800/80"></div>
-
-          {!collapsed && (
-            <p className="px-5 text-[10px] font-bold uppercase tracking-wider text-slate-500 mb-2">
-              External Tools
-            </p>
-          )}
-
-          <Menu.Item
-            key="/downloadreports"
-            icon={<DownloadOutlined className="text-slate-400" />}
-            className="my-1 mx-2 rounded-xl text-xs font-semibold text-slate-300 hover:text-white hover:bg-slate-800/80"
-          >
-            <a
-              href="https://docs.google.com/spreadsheets/d/1P_US4lNRlt6R1XfVw94XxaxfsMGpf_X1DbRmVtZZ8Kc/edit?usp=sharing"
-              target="_blank"
-              rel="noopener noreferrer"
-              className="text-slate-300 hover:text-white"
-            >
-              Download Reports
-            </a>
-          </Menu.Item>
         </Menu>
       </div>
     </Sider>
