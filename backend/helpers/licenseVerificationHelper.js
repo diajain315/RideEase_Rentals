@@ -106,7 +106,7 @@ export const verifyDrivingLicenseDocument = async (
 
     // 2. Try Gemini Vision AI if API key is configured (handles both images and PDFs)
     const geminiKey = (process.env.GEMINI_API_KEY || process.env.GOOGLE_API_KEY || "").trim();
-    let geminiNotice = null;
+    const geminiNotices = [];
     if (geminiKey) {
       const geminiMimeType = docType === "pdf" ? "application/pdf" : `image/${docType}`;
       const base64Data = fileBuffer.toString("base64");
@@ -148,7 +148,6 @@ export const verifyDrivingLicenseDocument = async (
         "gemini-2.5-flash",
       ];
 
-      // Dynamically discover an available flash model if static names are retired
       const tryModels = [...candidateModels];
       const runGeminiWithModel = async (modelName) => {
         const model = genAI.getGenerativeModel({ model: modelName });
@@ -187,12 +186,13 @@ export const verifyDrivingLicenseDocument = async (
         try {
           return await runGeminiWithModel(modelName);
         } catch (geminiErr) {
-          geminiNotice = geminiErr?.message || String(geminiErr);
-          console.warn(`Notice: Gemini (${modelName}) verification failed:`, geminiNotice);
+          const msg = geminiErr?.message || String(geminiErr);
+          geminiNotices.push(`${modelName}: ${msg.slice(0, 140)}`);
+          console.warn(`Notice: Gemini (${modelName}) verification failed:`, msg);
         }
       }
 
-      // Fallback: query Gemini ListModels API for any active flash model supporting generateContent
+      // Fallback: query Gemini ListModels API, sort newest first, and try available flash/pro models
       try {
         const listRes = await fetch(
           `https://generativelanguage.googleapis.com/v1beta/models?key=${encodeURIComponent(geminiKey)}`
@@ -204,21 +204,27 @@ export const verifyDrivingLicenseDocument = async (
               (m) =>
                 Array.isArray(m.supportedGenerationMethods) &&
                 m.supportedGenerationMethods.includes("generateContent") &&
-                /flash/i.test(m.name || "")
+                /gemini/i.test(m.name || "")
             )
             .map((m) => m.name.replace(/^models\//, ""))
-            .filter((name) => !tryModels.includes(name));
+            .filter((name) => !tryModels.includes(name))
+            .sort((a, b) => b.localeCompare(a));
 
-          for (const discoveredModel of available.slice(0, 3)) {
+          geminiNotices.push(`listModels: ${available.slice(0, 10).join(",")}`);
+
+          for (const discoveredModel of available.slice(0, 8)) {
             try {
               return await runGeminiWithModel(discoveredModel);
             } catch (err2) {
-              geminiNotice = err2?.message || String(err2);
+              const msg2 = err2?.message || String(err2);
+              geminiNotices.push(`${discoveredModel}: ${msg2.slice(0, 120)}`);
             }
           }
+        } else {
+          geminiNotices.push(`listModels HTTP ${listRes.status}`);
         }
       } catch (listErr) {
-        console.warn("Notice: Gemini ListModels lookup failed:", listErr?.message || listErr);
+        geminiNotices.push(`listModels err: ${listErr?.message || listErr}`);
       }
     }
 
@@ -334,7 +340,7 @@ export const verifyDrivingLicenseDocument = async (
         isValid: true,
         engine: "tesseract-ocr",
         geminiConfigured: Boolean(geminiKey),
-        ...(geminiNotice ? { geminiNotice } : {}),
+        ...(geminiNotices.length ? { geminiNotices } : {}),
         confidence: Math.min(0.95, 0.6 + score * 0.05),
         reason: `Driving License verified successfully. Matched markers: ${foundKeywords.slice(0, 3).join(", ")}.`,
         extractedDl: matchedDl,
@@ -344,7 +350,7 @@ export const verifyDrivingLicenseDocument = async (
         isValid: false,
         engine: "tesseract-ocr",
         geminiConfigured: Boolean(geminiKey),
-        ...(geminiNotice ? { geminiNotice } : {}),
+        ...(geminiNotices.length ? { geminiNotices } : {}),
         confidence: 0.9,
         reason: "Uploaded image does not appear to be an official Driving License. Please upload a clear, legible photo of your Driving License card.",
       };
