@@ -187,7 +187,7 @@ export const verifyDrivingLicenseDocument = async (
           return await runGeminiWithModel(modelName);
         } catch (geminiErr) {
           const msg = geminiErr?.message || String(geminiErr);
-          geminiNotices.push(`${modelName}: ${msg.slice(0, 140)}`);
+          geminiNotices.push(`${modelName}: ${msg.slice(0, 400)}`);
           console.warn(`Notice: Gemini (${modelName}) verification failed:`, msg);
         }
       }
@@ -217,11 +217,12 @@ export const verifyDrivingLicenseDocument = async (
               return await runGeminiWithModel(discoveredModel);
             } catch (err2) {
               const msg2 = err2?.message || String(err2);
-              geminiNotices.push(`${discoveredModel}: ${msg2.slice(0, 120)}`);
+              geminiNotices.push(`${discoveredModel}: ${msg2.slice(0, 300)}`);
             }
           }
         } else {
-          geminiNotices.push(`listModels HTTP ${listRes.status}`);
+          const errBody = await listRes.text();
+          geminiNotices.push(`listModels HTTP ${listRes.status}: ${errBody.slice(0, 300)}`);
         }
       } catch (listErr) {
         geminiNotices.push(`listModels err: ${listErr?.message || listErr}`);
