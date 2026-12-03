@@ -141,42 +141,84 @@ export const verifyDrivingLicenseDocument = async (
       const { GoogleGenerativeAI } = await import("@google/generative-ai");
       const genAI = new GoogleGenerativeAI(geminiKey);
 
-      for (const modelName of ["gemini-2.5-flash", "gemini-2.0-flash", "gemini-2.5-flash-lite"]) {
-        try {
-          const model = genAI.getGenerativeModel({ model: modelName });
-          const result = await model.generateContent([
-            prompt,
-            {
-              inlineData: {
-                data: base64Data,
-                mimeType: geminiMimeType,
-              },
+      const candidateModels = [
+        "gemini-3.5-flash-lite",
+        "gemini-3.5-flash",
+        "gemini-3-flash-preview",
+        "gemini-2.5-flash",
+      ];
+
+      // Dynamically discover an available flash model if static names are retired
+      const tryModels = [...candidateModels];
+      const runGeminiWithModel = async (modelName) => {
+        const model = genAI.getGenerativeModel({ model: modelName });
+        const result = await model.generateContent([
+          prompt,
+          {
+            inlineData: {
+              data: base64Data,
+              mimeType: geminiMimeType,
             },
-          ]);
+          },
+        ]);
 
-          const responseText = result.response.text();
-          const jsonMatch = responseText.match(/\{[\s\S]*\}/);
-          const cleanedJson = (jsonMatch ? jsonMatch[0] : responseText)
-            .replace(/```json/g, "")
-            .replace(/```/g, "")
-            .trim();
-          const parsed = JSON.parse(cleanedJson);
+        const responseText = result.response.text();
+        const jsonMatch = responseText.match(/\{[\s\S]*\}/);
+        const cleanedJson = (jsonMatch ? jsonMatch[0] : responseText)
+          .replace(/```json/g, "")
+          .replace(/```/g, "")
+          .trim();
+        const parsed = JSON.parse(cleanedJson);
 
-          return {
-            isValid: Boolean(parsed.isDrivingLicense),
-            engine: `gemini-vision:${modelName}`,
-            confidence: parsed.confidence || 0.9,
-            reason:
-              parsed.reason ||
-              (parsed.isDrivingLicense
-                ? "Valid Driving License verified by AI"
-                : "Document rejected as not a Driving License"),
-            extractedDl: parsed.extractedLicenseNumber || null,
-          };
+        return {
+          isValid: Boolean(parsed.isDrivingLicense),
+          engine: `gemini-vision:${modelName}`,
+          confidence: parsed.confidence || 0.9,
+          reason:
+            parsed.reason ||
+            (parsed.isDrivingLicense
+              ? "Valid Driving License verified by AI"
+              : "Document rejected as not a Driving License"),
+          extractedDl: parsed.extractedLicenseNumber || null,
+        };
+      };
+
+      for (const modelName of tryModels) {
+        try {
+          return await runGeminiWithModel(modelName);
         } catch (geminiErr) {
           geminiNotice = geminiErr?.message || String(geminiErr);
           console.warn(`Notice: Gemini (${modelName}) verification failed:`, geminiNotice);
         }
+      }
+
+      // Fallback: query Gemini ListModels API for any active flash model supporting generateContent
+      try {
+        const listRes = await fetch(
+          `https://generativelanguage.googleapis.com/v1beta/models?key=${encodeURIComponent(geminiKey)}`
+        );
+        if (listRes.ok) {
+          const listData = await listRes.json();
+          const available = (listData.models || [])
+            .filter(
+              (m) =>
+                Array.isArray(m.supportedGenerationMethods) &&
+                m.supportedGenerationMethods.includes("generateContent") &&
+                /flash/i.test(m.name || "")
+            )
+            .map((m) => m.name.replace(/^models\//, ""))
+            .filter((name) => !tryModels.includes(name));
+
+          for (const discoveredModel of available.slice(0, 3)) {
+            try {
+              return await runGeminiWithModel(discoveredModel);
+            } catch (err2) {
+              geminiNotice = err2?.message || String(err2);
+            }
+          }
+        }
+      } catch (listErr) {
+        console.warn("Notice: Gemini ListModels lookup failed:", listErr?.message || listErr);
       }
     }
 
