@@ -105,7 +105,8 @@ export const verifyDrivingLicenseDocument = async (
     }
 
     // 2. Try Gemini Vision AI if API key is configured (handles both images and PDFs)
-    const geminiKey = process.env.GEMINI_API_KEY || process.env.GOOGLE_API_KEY;
+    const geminiKey = (process.env.GEMINI_API_KEY || process.env.GOOGLE_API_KEY || "").trim();
+    let geminiNotice = null;
     if (geminiKey) {
       const geminiMimeType = docType === "pdf" ? "application/pdf" : `image/${docType}`;
       const base64Data = fileBuffer.toString("base64");
@@ -140,7 +141,7 @@ export const verifyDrivingLicenseDocument = async (
       const { GoogleGenerativeAI } = await import("@google/generative-ai");
       const genAI = new GoogleGenerativeAI(geminiKey);
 
-      for (const modelName of ["gemini-2.5-flash", "gemini-2.0-flash"]) {
+      for (const modelName of ["gemini-2.5-flash", "gemini-2.0-flash", "gemini-2.5-flash-lite"]) {
         try {
           const model = genAI.getGenerativeModel({ model: modelName });
           const result = await model.generateContent([
@@ -154,7 +155,11 @@ export const verifyDrivingLicenseDocument = async (
           ]);
 
           const responseText = result.response.text();
-          const cleanedJson = responseText.replace(/```json/g, "").replace(/```/g, "").trim();
+          const jsonMatch = responseText.match(/\{[\s\S]*\}/);
+          const cleanedJson = (jsonMatch ? jsonMatch[0] : responseText)
+            .replace(/```json/g, "")
+            .replace(/```/g, "")
+            .trim();
           const parsed = JSON.parse(cleanedJson);
 
           return {
@@ -169,7 +174,8 @@ export const verifyDrivingLicenseDocument = async (
             extractedDl: parsed.extractedLicenseNumber || null,
           };
         } catch (geminiErr) {
-          console.warn(`Notice: Gemini (${modelName}) verification failed:`, geminiErr.message);
+          geminiNotice = geminiErr?.message || String(geminiErr);
+          console.warn(`Notice: Gemini (${modelName}) verification failed:`, geminiNotice);
         }
       }
     }
@@ -285,6 +291,8 @@ export const verifyDrivingLicenseDocument = async (
       return {
         isValid: true,
         engine: "tesseract-ocr",
+        geminiConfigured: Boolean(geminiKey),
+        ...(geminiNotice ? { geminiNotice } : {}),
         confidence: Math.min(0.95, 0.6 + score * 0.05),
         reason: `Driving License verified successfully. Matched markers: ${foundKeywords.slice(0, 3).join(", ")}.`,
         extractedDl: matchedDl,
@@ -293,6 +301,8 @@ export const verifyDrivingLicenseDocument = async (
       return {
         isValid: false,
         engine: "tesseract-ocr",
+        geminiConfigured: Boolean(geminiKey),
+        ...(geminiNotice ? { geminiNotice } : {}),
         confidence: 0.9,
         reason: "Uploaded image does not appear to be an official Driving License. Please upload a clear, legible photo of your Driving License card.",
       };
